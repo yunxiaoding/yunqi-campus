@@ -25,6 +25,7 @@
                 <button class="nav-item active" data-page="home">首页</button>
                 <button class="nav-item" data-page="chat">对话</button>
                 <button class="nav-item" data-page="archive">校园档案</button>
+                <button class="nav-item" data-page="canteen">校园食堂</button>
                 <button class="nav-item" data-page="settings">设置</button>
             </nav>
 
@@ -45,7 +46,7 @@
                     <!-- 新增：Hero 三段式头部 -->
                     <div class="hero-section">
                         <div id="hero-chip" class="hero-chip">本周新增 0 条对话</div>
-                        <h1 class="hero-title">先接住情绪，再给你<span class="hero-title-highlight">一句话</span></h1>
+                        <h1 class="hero-title">校园里的每段关系，都有舒服的答案</h1>
                         <p class="hero-subtitle">输入你遇到的场景，立刻得到怎么说、怎么做、怎么开口。</p>
 
                         <!-- 新增：Hero 搜索框（真实可提交） -->
@@ -93,7 +94,9 @@
                         <div class="card metric-card feature-card feature-orange">
                             <div class="feature-deco"></div>
                             <div class="metric-title">今日小行动</div>
-                            <div id="task-text" class="metric-task-text"></div>
+                            <!-- 两种形态：input 可编辑态，textarea 失焦/回车保存 -->
+                            <textarea id="task-edit" class="task-edit" rows="2"
+                                placeholder="写下今天想完成的一件小事"></textarea>
                             <div id="task-streak" class="metric-streak"></div>
                             <button id="task-toggle" class="btn" style="margin-top:8px;"></button>
                         </div>
@@ -262,6 +265,72 @@
                             <div>安全声明：不做心理诊断，不替代专业心理咨询。</div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <!-- ============ 校园食堂页 ============ -->
+            <section id="page-canteen" class="page">
+                <div class="page-body">
+                    <h1 class="page-title">校园食堂</h1>
+                    <p class="page-subtitle">记录本校和周边的食堂，给它们打星评分，看看大家更爱去哪一家。</p>
+
+                    <!-- 模块 1：食堂管理（本校 + 周边 标签切换） -->
+                    <div class="card canteen-card">
+                        <h3>我的食堂</h3>
+                        <div class="tab-row">
+                            <button class="tab-btn active" data-tab="school">本校食堂</button>
+                            <button class="tab-btn" data-tab="nearby">周边食堂</button>
+                            <button class="btn-primary canteen-add-btn" id="canteen-add">+ 新增食堂</button>
+                        </div>
+                        <div id="canteen-list" class="canteen-list"></div>
+                        <div id="canteen-empty" class="canteen-empty" style="display:none;">还没添加任何食堂，点右上角「新增食堂」开始吧。</div>
+                    </div>
+
+                    <!-- 模块 2：食堂排行榜 -->
+                    <div class="card canteen-card">
+                        <h3>食堂排行榜</h3>
+                        <div id="canteen-ranking" class="canteen-ranking"></div>
+                        <div id="ranking-empty" class="canteen-empty" style="display:none;">还没有任何评分，给一家食堂打个星就上榜了。</div>
+                    </div>
+
+                    <!-- 模块 3：评价详情（点击食堂条目展开） -->
+                    <div id="canteen-review-panel" class="card canteen-review-panel" style="display:none;">
+                        <div class="review-panel-head">
+                            <div>
+                                <h3 id="review-canteen-name"></h3>
+                                <div class="muted" id="review-canteen-meta"></div>
+                            </div>
+                            <button class="btn-soft" id="review-panel-close">收起</button>
+                        </div>
+                        <div class="review-add">
+                            <div class="star-row" id="review-star-row">
+                                <span class="star" data-star="1">★</span>
+                                <span class="star" data-star="2">★</span>
+                                <span class="star" data-star="3">★</span>
+                                <span class="star" data-star="4">★</span>
+                                <span class="star" data-star="5">★</span>
+                                <span class="star-tip" id="star-tip">点击星星评分</span>
+                            </div>
+                            <textarea id="review-text" rows="2" placeholder="写几句你的感受，可选填"></textarea>
+                            <button class="btn-primary" id="review-submit">提交评价</button>
+                        </div>
+                        <h4 class="review-list-title">全部评价</h4>
+                        <div id="review-list" class="review-list"></div>
+                    </div>
+
+                    <!-- 模块 4：跨校美食参考 -->
+                    <div class="card canteen-card">
+                        <h3>跨校美食参考</h3>
+                        <p class="hint">预置 12 条其他高校热门食堂，也可以自行补充。</p>
+                        <div id="cross-list" class="cross-list"></div>
+                        <div class="cross-add-row">
+                            <input id="cross-school" type="text" placeholder="学校" style="flex:1;">
+                            <input id="cross-dish" type="text" placeholder="菜品" style="flex:1;">
+                            <input id="cross-intro" type="text" placeholder="简短介绍" style="flex:2;">
+                            <button class="btn-soft" id="cross-add">添加</button>
+                        </div>
+                    </div>
+
                 </div>
             </section>
 

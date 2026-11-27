@@ -18,6 +18,9 @@ campus_data.json
 export*.json
 *.log
 
+# 运行时数据（用户上传的评价图片等，仅保存在本机）
+data/
+
 # TRAE 内置浏览器预览产物
 .trae-html-share-packages/
 .screenshots/

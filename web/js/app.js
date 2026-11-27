@@ -30,8 +30,156 @@ const API = {
         body: JSON.stringify(body),
     }).then(r => r.json()),
     TASK_TOGGLE:  () => fetch('/api/task_toggle', {method: 'POST'}).then(r => r.json()),
+    TASK_EDIT:    (text) => fetch('/api/task_edit', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({text}),
+    }).then(r => r.json()),
     CLEAR_DATA:   () => fetch('/api/clear_data', {method: 'POST'}).then(r => r.json()),
+    // 食堂
+    CANTEEN_ADD:  (body) => fetch('/api/canteen/add',   {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
+    CANTEEN_EDIT: (body) => fetch('/api/canteen/edit',  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
+    CANTEEN_DEL:  (cid)  => fetch('/api/canteen/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cid})}).then(r=>r.json()),
+    CANTEEN_REVIEW:(body)=> fetch('/api/canteen/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
+    CROSS_ADD:    (body) => fetch('/api/canteen/cross_add',   {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
+    CROSS_DEL:    (fid)  => fetch('/api/canteen/cross_delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fid})}).then(r=>r.json()),
+    CROSS_REVIEW: (body) => fetch('/api/canteen/cross_review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
 };
+
+// ============ 全局违禁词（与后端同步） ============
+const FRONT_BANNED_WORDS = [
+    "傻逼", "操", "操你", "操我", "去死", "废物", "垃圾人", "畜生", "贱人",
+    "狗东西", "滚蛋", "白痴", "蠢货", "混账", "王八蛋", "混账东西", "low逼",
+    "菜鸡", "弱智", "他妈", "他妈的", "他娘的", "你妈", "你他妈", "傻b", "sb",
+    "shit", "fuck", "asshole", "bitch",
+    "台独", "港独", "藏独", "疆独",
+    "赌博", "博彩", "六合彩", "彩票代理", "毒品", "吸毒", "贩毒", "约炮",
+    "一夜情", "卖淫", "嫖娼",
+];
+function checkBannedText(text) {
+    if (!text) return null;
+    const lowered = text.toLowerCase().replace(/[\s\W_]+/g, "");
+    for (const w of FRONT_BANNED_WORDS) {
+        if (lowered.includes(w.toLowerCase())) return w;
+    }
+    return null;
+}
+
+// ============ 图片上传辅助组件（原生 FileReader → data URI） ============
+// 返回 { previewEl: HTMLDivElement, getImages: () => string[], setDisabled: (bool) => void }
+function createImageUploader() {
+    const MAX_IMAGES = 3;
+    const MAX_BYTES = 2 * 1024 * 1024;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'img-uploader';
+    wrap.innerHTML = `
+        <div class="img-upload-btn" role="button" tabindex="0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6C5CE7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>添加图片（最多 ${MAX_IMAGES} 张）</span>
+        </div>
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple style="display:none;">
+        <div class="img-thumb-row"></div>
+    `;
+    const fileInput = wrap.querySelector('input');
+    const thumbRow = wrap.querySelector('.img-thumb-row');
+
+    const state = { uris: [], disabled: false };
+
+    const refreshUI = () => {
+        thumbRow.innerHTML = '';
+        wrap.querySelector('.img-upload-btn').style.display = state.uris.length >= MAX_IMAGES ? 'none' : 'flex';
+        state.uris.forEach((uri, idx) => {
+            const t = document.createElement('div');
+            t.className = 'img-thumb';
+            t.innerHTML = `<img src="${uri}" alt=""><button class="img-thumb-del" data-i="${idx}" title="删除">×</button>`;
+            thumbRow.appendChild(t);
+        });
+        thumbRow.querySelectorAll('.img-thumb-del').forEach(btn => {
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                state.uris.splice(parseInt(btn.dataset.i), 1);
+                refreshUI();
+            };
+        });
+    };
+
+    wrap.querySelector('.img-upload-btn').onclick = () => { if (!state.disabled) fileInput.click(); };
+    wrap.querySelector('.img-upload-btn').addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !state.disabled) fileInput.click();
+    });
+
+    fileInput.addEventListener('change', async () => {
+        const files = [...fileInput.files];
+        fileInput.value = '';
+        for (const f of files) {
+            if (state.uris.length >= MAX_IMAGES) break;
+            // 类型检查
+            if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {
+                showToast('仅支持 JPG/PNG/WebP 格式');
+                continue;
+            }
+            if (f.size > MAX_BYTES) {
+                showToast('单张图片不能超过 2MB');
+                continue;
+            }
+            const uri = await new Promise(resolve => {
+                const r = new FileReader();
+                r.onload = () => resolve(r.result);
+                r.readAsDataURL(f);
+            });
+            state.uris.push(uri);
+        }
+        refreshUI();
+    });
+
+    refreshUI();
+
+    return {
+        element: wrap,
+        getImages: () => state.uris.slice(),
+        setDisabled: (bool) => { state.disabled = bool; },
+        setImages: (uris) => { state.uris = uris.slice(); refreshUI(); },
+        clear: () => { state.uris = []; refreshUI(); },
+    };
+}
+
+// ============ 大图查看弹窗（原生） ============
+function openLightbox(images, index = 0) {
+    if (!images || !images.length) return;
+    let modal = $('#lightbox-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'lightbox-modal';
+        modal.className = 'lightbox';
+        document.body.appendChild(modal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.style.display = 'none';
+        });
+    }
+    let cur = Math.max(0, Math.min(index, images.length - 1));
+    const render = () => {
+        modal.innerHTML = `
+            <div class="lightbox-inner">
+                <button class="lightbox-close" id="lightbox-close">×</button>
+                ${images.length > 1 ? `<button class="lightbox-prev" id="lightbox-prev">‹</button>` : ''}
+                <img src="${images[cur]}" alt="">
+                ${images.length > 1 ? `<button class="lightbox-next" id="lightbox-next">›</button>` : ''}
+                <div class="lightbox-counter">${cur + 1} / ${images.length}</div>
+            </div>
+        `;
+        modal.style.display = 'flex';
+        $('#lightbox-close').onclick = () => modal.style.display = 'none';
+        const prev = $('#lightbox-prev');
+        const next = $('#lightbox-next');
+        if (prev) prev.onclick = () => { cur = (cur - 1 + images.length) % images.length; render(); };
+        if (next) next.onclick = () => { cur = (cur + 1) % images.length; render(); };
+    };
+    render();
+}
 
 // ============ 工具 ============
 function $(sel, root=document) { return root.querySelector(sel); }
@@ -75,9 +223,11 @@ async function init() {
     await refreshAll();
     bindNav();
     bindHeroSearch();
+    bindTaskEdit();
     bindChat();
     bindArchive();
     bindSettings();
+    bindCanteen();
     startHotReload();
 }
 
@@ -172,6 +322,9 @@ function switchPage(page) {
     if (page === 'chat') {
         openChat(state.currentSceneId);
     }
+    if (page === 'canteen') {
+        renderCanteenPage();
+    }
 }
 
 // ============ 首页 ============
@@ -195,8 +348,8 @@ const CIRCLE_ENTRIES = [
         svg: '<path d="M12 21s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.5-7 10-7 10z"/>' },
     { sceneId: 'rewrite', name: '表达改写', desc: '换成正式、温和、简洁版',
         svg: '<path d="M4 7h16M4 12h10M4 17h16"/><path d="M17 14l3 3-3 3M20 17H12"/>' },
-    { sceneId: '__task',  name: '今日小行动', desc: '每天一件小事，连续打卡',
-        svg: '<path d="M5 12l5 5L20 7"/><path d="M4 4h16v16H4z"/>' },
+    { sceneId: '__canteen', name: '校园食堂', desc: '记食堂、打星评分、看排行榜',
+        svg: '<path d="M3 11h18M5 11V8a2 2 0 012-2h10a2 2 0 012 2v3M5 11v8h14v-8M9 11v3M15 11v3"/>' },
     { sceneId: '__archive', name: '校园档案', desc: '记录一位你在意的联系人',
         svg: '<circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0114 0v1"/><path d="M8 20l2-6M16 20l-2-6"/>' },
     { sceneId: '__safety', name: '安全边界', desc: '高风险内容会优先引导求助',
@@ -205,8 +358,8 @@ const CIRCLE_ENTRIES = [
 
 // 各圆形入口的点击行为
 function onCircleEntry(entry) {
-    if (entry.sceneId === '__task') {
-        API.TASK_TOGGLE().then(() => refreshAll());
+    if (entry.sceneId === '__canteen') {
+        switchPage('canteen');
         return;
     }
     if (entry.sceneId === '__archive') {
@@ -239,9 +392,13 @@ function renderHome() {
     trendEl.textContent = mood.trend || '';
     $('#mood-note').textContent = mood.note || '';
 
-    // 今日小行动
+    // 今日小行动（可编辑 textarea）
     const action = d.task_action || {text: ''};
-    $('#task-text').textContent = action.text || '';
+    const editEl = $('#task-edit');
+    if (editEl && document.activeElement !== editEl) {
+        // 光标在输入框里时不覆盖，避免打断用户正在写
+        editEl.value = action.text || '';
+    }
     $('#task-streak').textContent = `已连续 ${d.task?.streak || 0} 天`;
 
     const toggleBtn = $('#task-toggle');
@@ -297,6 +454,630 @@ function renderHome() {
             recent.appendChild(el);
         });
     }
+}
+
+// ============ 今日小行动可编辑绑定 ============
+function bindTaskEdit() {
+    const el = $('#task-edit');
+    if (!el) return;
+
+    // 回车（Ctrl+Enter 或普通 Enter 不换行）直接保存；失焦也保存
+    let savedSnapshot = '';
+
+    const save = async () => {
+        const text = el.value.trim();
+        if (text === savedSnapshot) return;
+        savedSnapshot = text;
+        try {
+            await API.TASK_EDIT(text);
+            showToast(text ? '已保存今日小行动' : '已恢复每日推荐');
+            await refreshAll();
+        } catch (e) {
+            showToast('保存失败');
+        }
+    };
+
+    el.addEventListener('blur', save);
+    el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            el.blur();  // 触发 blur 保存
+        }
+    });
+}
+
+// ============ 校园食堂模块 ============
+const canteenState = {
+    tab: 'school',            // school / nearby
+    editModalOpen: false,
+    editingItem: null,        // { cid, name, kind, location, specialty, note }
+    reviewOpenCid: null,      // 当前展开评价面板的 canteen
+    reviewStar: 0,
+};
+
+function bindCanteen() {
+    // Tab 切换
+    $$('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            $$('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            canteenState.tab = btn.dataset.tab;
+            renderCanteenPage();
+        });
+    });
+
+    // 新增按钮
+    const addBtn = $('#canteen-add');
+    if (addBtn) addBtn.addEventListener('click', () => openEditModal(null, canteenState.tab));
+
+    // 关闭评价面板
+    const closeBtn = $('#review-panel-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => {
+        canteenState.reviewOpenCid = null;
+        canteenState.reviewStar = 0;
+        renderCanteenPage();
+    });
+
+    // 星星评分
+    $$('#review-star-row .star').forEach(star => {
+        star.addEventListener('click', () => {
+            canteenState.reviewStar = parseInt(star.dataset.star);
+            updateStarsDisplay();
+        });
+        star.addEventListener('mouseenter', () => {
+            const n = parseInt(star.dataset.star);
+            $$('#review-star-row .star').forEach((s, i) => {
+                s.classList.toggle('active', i < n);
+            });
+        });
+    });
+    const starRow = $('#review-star-row');
+    if (starRow) starRow.addEventListener('mouseleave', () => updateStarsDisplay());
+
+    // 提交评价
+    const submitBtn = $('#review-submit');
+    if (submitBtn) submitBtn.addEventListener('click', submitReview);
+
+    // 跨校美食添加
+    const crossAddBtn = $('#cross-add');
+    if (crossAddBtn) crossAddBtn.addEventListener('click', async () => {
+        const school = $('#cross-school').value.trim();
+        const dish = $('#cross-dish').value.trim();
+        const intro = $('#cross-intro').value.trim();
+        if (!school || !dish) { showToast('学校和菜品都要填'); return; }
+        await API.CROSS_ADD({school, dish, intro});
+        $('#cross-school').value = '';
+        $('#cross-dish').value = '';
+        $('#cross-intro').value = '';
+        showToast('已添加');
+        await refreshAll();
+    });
+
+    // Edit 弹窗的确认 / 取消（动态生成，用事件委托在 modal 上）
+    const modal = $('#canteen-edit-modal');
+    if (modal) modal.addEventListener('click', (e) => {
+        if (e.target.id === 'canteen-edit-cancel') closeEditModal();
+        if (e.target.id === 'canteen-edit-save') saveEditModal();
+        if (e.target === modal) closeEditModal();
+    });
+}
+
+function updateStarsDisplay() {
+    const n = canteenState.reviewStar;
+    $$('#review-star-row .star').forEach((s, i) => s.classList.toggle('active', i < n));
+    const tip = $('#star-tip');
+    if (tip) {
+        tip.textContent = n ? `${n} 星 · ${['很差','一般','还行','不错','很棒'][n-1]}` : '点击星星评分';
+    }
+}
+
+async function submitReview() {
+    const cid = canteenState.reviewOpenCid;
+    const rating = canteenState.reviewStar;
+    const text = $('#review-text').value.trim();
+    if (!cid || rating < 1) { showToast('先打星'); return; }
+    // 违禁词校验
+    const hit = checkBannedText(text);
+    if (hit) { showToast(`内容包含违规词汇「${hit}」，请修改后再提交`); return; }
+    // 取图片
+    const images = (canteenState.reviewUploader ? canteenState.reviewUploader.getImages() : []);
+    const submitBtn = $('#review-submit');
+    submitBtn.disabled = true;
+    submitBtn.textContent = '提交中…';
+    try {
+        const res = await API.CANTEEN_REVIEW({cid, rating, text, images});
+        if (res.error) { showToast(res.error); return; }
+        $('#review-text').value = '';
+        canteenState.reviewStar = 0;
+        if (canteenState.reviewUploader) canteenState.reviewUploader.clear();
+        showToast('评价已提交');
+        await refreshAll();
+        renderCanteenPage();
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '提交评价';
+    }
+}
+
+// 编辑弹窗（简单 confirm 式 modal，不用 confirm 以保持风格统一）
+function openEditModal(existing, defaultKind) {
+    canteenState.editingItem = existing ? {...existing} : {
+        cid: '', name: '', kind: defaultKind || 'school',
+        location: '', specialty: '', note: '',
+    };
+    const el = canteenState.editingItem;
+    const isEdit = !!existing;
+
+    // 惰性创建 modal
+    let modal = $('#canteen-edit-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'canteen-edit-modal';
+        modal.className = 'modal-overlay';
+        document.body.appendChild(modal);
+    }
+    modal.style.display = 'flex';
+    modal.innerHTML = `
+        <div class="modal" style="width:480px;">
+            <h3>${isEdit ? '编辑食堂' : '新增食堂'}</h3>
+            <div class="form-group"><label>食堂名称 *</label><input id="edit-name" type="text" placeholder="例如：一食堂"></div>
+            <div class="form-group"><label>位置</label><input id="edit-location" type="text" placeholder="例如：本部东区"></div>
+            <div class="form-group"><label>主打菜品</label><input id="edit-specialty" type="text" placeholder="例如：麻辣香锅"></div>
+            <div class="form-group"><label>备注</label><input id="edit-note" type="text" placeholder="例如：高峰期排队 20 分钟"></div>
+            <div class="form-group"><label>类型</label>
+                <div class="chip-group">
+                    <button type="button" class="chip edit-kind-btn" data-kind="school">本校食堂</button>
+                    <button type="button" class="chip edit-kind-btn" data-kind="nearby">周边食堂</button>
+                </div>
+            </div>
+            <div class="action-row" style="justify-content:flex-end;gap:8px;">
+                <button class="btn-soft" id="canteen-edit-cancel">取消</button>
+                <button class="btn-primary" id="canteen-edit-save">保存</button>
+            </div>
+        </div>
+    `;
+    $('#edit-name').value = el.name;
+    $('#edit-location').value = el.location;
+    $('#edit-specialty').value = el.specialty;
+    $('#edit-note').value = el.note;
+    $$('.edit-kind-btn').forEach(b => b.classList.toggle('active', b.dataset.kind === el.kind));
+    $$('.edit-kind-btn').forEach(b => b.onclick = () => {
+        el.kind = b.dataset.kind;
+        $$('.edit-kind-btn').forEach(x => x.classList.toggle('active', x === b));
+    });
+}
+
+function closeEditModal() {
+    const modal = $('#canteen-edit-modal');
+    if (modal) modal.style.display = 'none';
+    canteenState.editingItem = null;
+}
+
+async function saveEditModal() {
+    const el = canteenState.editingItem;
+    if (!el) return;
+    const name = $('#edit-name').value.trim();
+    if (!name) { showToast('食堂名称必填'); return; }
+    const payload = {
+        name, kind: el.kind,
+        location: $('#edit-location').value.trim(),
+        specialty: $('#edit-specialty').value.trim(),
+        note: $('#edit-note').value.trim(),
+    };
+    if (el.cid) {
+        payload.cid = el.cid;
+        await API.CANTEEN_EDIT(payload);
+        showToast('已更新');
+    } else {
+        await API.CANTEEN_ADD(payload);
+        showToast('已新增');
+    }
+    closeEditModal();
+    await refreshAll();
+    renderCanteenPage();
+}
+
+function renderCanteenPage() {
+    const d = state.data;
+    if (!d) return;
+    const all = d.canteens || [];
+    const filtered = all.filter(c => c.kind === canteenState.tab);
+
+    // --- 模块 1：食堂列表 ---
+    const listBox = $('#canteen-list');
+    const empty = $('#canteen-empty');
+    listBox.innerHTML = '';
+    if (!filtered.length) {
+        empty.style.display = 'block';
+    } else {
+        empty.style.display = 'none';
+        filtered.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'canteen-item';
+            div.innerHTML = `
+                <div class="canteen-main">
+                    <div class="canteen-name">${escapeHtml(c.name)}</div>
+                    <div class="canteen-meta">
+                        ${c.location ? escapeHtml(c.location) : ''}
+                        ${c.specialty ? `<span class="canteen-specialty-tag">${escapeHtml(c.specialty)}</span>` : ''}
+                        ${c.avg_rating ? ` · ⭐ ${c.avg_rating.toFixed(1)} (${c.review_count})` : ''}
+                    </div>
+                </div>
+                <div class="canteen-actions">
+                    <button class="canteen-edit" data-cid="${c.cid}">编辑</button>
+                    <button class="canteen-del" data-cid="${c.cid}">删除</button>
+                </div>
+            `;
+            div.addEventListener('click', (e) => {
+                if (e.target.classList.contains('canteen-edit')) {
+                    e.stopPropagation(); openEditModal(c, c.kind);
+                    return;
+                }
+                if (e.target.classList.contains('canteen-del')) {
+                    e.stopPropagation();
+                    if (!confirm(`删除「${c.name}」及其全部评价？`)) return;
+                    API.CANTEEN_DEL(c.cid).then(() => { refreshAll(); renderCanteenPage(); });
+                    return;
+                }
+                // 点击条目 → 展开/切换评价面板
+                if (canteenState.reviewOpenCid === c.cid) {
+                    canteenState.reviewOpenCid = null;
+                } else {
+                    canteenState.reviewOpenCid = c.cid;
+                    canteenState.reviewStar = 0;
+                }
+                renderCanteenPage();
+            });
+            listBox.appendChild(div);
+        });
+    }
+
+    // --- 模块 2：排行榜 ---
+    const ranked = all.slice().sort((a, b) => {
+        if ((b.avg_rating || 0) !== (a.avg_rating || 0))
+            return (b.avg_rating || 0) - (a.avg_rating || 0);
+        return (b.review_count || 0) - (a.review_count || 0);
+    });
+    const rankBox = $('#canteen-ranking');
+    const rankEmpty = $('#ranking-empty');
+    rankBox.innerHTML = '';
+    if (!ranked.length || !ranked.some(c => c.review_count > 0)) {
+        rankEmpty.style.display = 'block';
+    } else {
+        rankEmpty.style.display = 'none';
+        ranked.forEach((c, i) => {
+            if (!c.review_count) return;  // 无评价不上榜
+            const div = document.createElement('div');
+            div.className = 'rank-item';
+            div.innerHTML = `
+                <div class="rank-num">${i + 1}</div>
+                <div class="rank-main">
+                    <div class="rank-name">${escapeHtml(c.name)}</div>
+                    <div class="rank-stars">${'★'.repeat(Math.round(c.avg_rating))}${'☆'.repeat(5 - Math.round(c.avg_rating))}
+                        <span style="color:var(--muted);font-size:11px;margin-left:6px;">${c.avg_rating.toFixed(1)} · ${c.review_count} 条评价</span>
+                    </div>
+                </div>
+                <div class="rank-meta">${c.specialty ? escapeHtml(c.specialty) : ''}</div>
+            `;
+            div.onclick = () => {
+                canteenState.reviewOpenCid = c.cid;
+                canteenState.reviewStar = 0;
+                renderCanteenPage();
+            };
+            rankBox.appendChild(div);
+        });
+    }
+
+    // --- 模块 3：评价面板 ---
+    const panel = $('#canteen-review-panel');
+    if (canteenState.reviewOpenCid) {
+        const target = all.find(c => c.cid === canteenState.reviewOpenCid);
+        if (target) {
+            panel.style.display = 'block';
+            $('#review-canteen-name').textContent = target.name;
+            const metaParts = [
+                target.kind === 'school' ? '本校食堂' : '周边食堂',
+                target.location,
+                target.specialty,
+            ].filter(Boolean);
+            $('#review-canteen-meta').textContent = metaParts.join(' · ');
+            updateStarsDisplay();
+
+            // 首次显示时注入 uploader（只注入一次，避免重复）
+            if (!canteenState.reviewUploader) {
+                const host = document.createElement('div');
+                host.id = 'review-uploader-host';
+                $('#review-text').after(host);
+                canteenState.reviewUploader = createImageUploader();
+                host.appendChild(canteenState.reviewUploader.element);
+            } else if (canteenState.reviewUploader.clear) {
+                canteenState.reviewUploader.clear();
+            }
+
+            const listBox2 = $('#review-list');
+            listBox2.innerHTML = '';
+            if (!target.reviews.length) {
+                listBox2.innerHTML = `<div class="review-empty">还没有评价，来做第一个吧。</div>`;
+            } else {
+                target.reviews.slice().reverse().forEach(r => {
+                    const item = document.createElement('div');
+                    item.className = 'review-item';
+                    const stars = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+                    const time = new Date(r.time * 1000);
+                    const timeStr = `${time.getMonth()+1}/${time.getDate()} ${time.getHours().toString().padStart(2,'0')}:${time.getMinutes().toString().padStart(2,'0')}`;
+                    const imagesHtml = (r.images && r.images.length)
+                        ? `<div class="review-images">${r.images.map((src,i) => `<img src="${src}" alt="" data-src="${src}" data-i="${i}">`).join('')}</div>`
+                        : '';
+                    item.innerHTML = `
+                        <div class="review-head">
+                            <span class="review-rating">${stars}</span>
+                            <span class="review-time">${timeStr}</span>
+                        </div>
+                        ${r.text ? `<div class="review-body">${escapeHtml(r.text)}</div>` : ''}
+                        ${imagesHtml}
+                    `;
+                    if (r.images && r.images.length) {
+                        item.querySelectorAll('.review-images img').forEach(thumb => {
+                            thumb.onclick = (e) => {
+                                e.stopPropagation();
+                                openLightbox(r.images, parseInt(thumb.dataset.i));
+                            };
+                        });
+                    }
+                    listBox2.appendChild(item);
+                });
+            }
+        } else {
+            panel.style.display = 'none';
+        }
+    } else {
+        panel.style.display = 'none';
+    }
+
+    // --- 模块 4：跨校美食（可点击卡片 + 评分摘要） ---
+    const crossBox = $('#cross-list');
+    crossBox.innerHTML = '';
+    (d.cross_foods || []).forEach(f => {
+        const starsHtml = f.review_count
+            ? `${'★'.repeat(Math.round(f.avg_rating))}${'☆'.repeat(5 - Math.round(f.avg_rating))}
+               <span class="cross-rating-num">${f.avg_rating.toFixed(1)} · ${f.review_count} 条</span>`
+            : '<span class="cross-no-rating">暂无评价</span>';
+        const div = document.createElement('div');
+        div.className = 'cross-item';
+        div.innerHTML = `
+            <button class="cross-del" data-fid="${f.fid}" title="删除这条美食参考" aria-label="删除">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                    <path d="M10 11v6M14 11v6"/>
+                    <path d="M9 6V4a2 2 0 012-2h2a2 2 0 012 2v2"/>
+                </svg>
+            </button>
+            <div class="cross-school">${escapeHtml(f.school)}${f.user_added ? ' · 自加' : ''}</div>
+            <div class="cross-dish">${escapeHtml(f.dish)}</div>
+            ${f.intro ? `<div class="cross-intro">${escapeHtml(f.intro)}</div>` : ''}
+            <div class="cross-rating">${starsHtml}</div>
+        `;
+        // 点击卡片 → 打开详情弹窗（删除按钮除外）
+        div.addEventListener('click', (e) => {
+            if (e.target.classList.contains('cross-del') || e.target.closest('.cross-del')) return;
+            openCrossDetail(f.fid);
+        });
+        const delBtn = div.querySelector('.cross-del');
+        delBtn.onclick = (e) => {
+            e.stopPropagation();
+            openCrossDeleteConfirm(f, delBtn);
+        };
+        crossBox.appendChild(div);
+    });
+}
+
+// ============ 跨校美食删除确认 ============
+let _pendingCrossDelete = null;
+
+function openCrossDeleteConfirm(item, btn) {
+    _pendingCrossDelete = { fid: item.fid, dish: item.dish };
+    let modal = $('#cross-delete-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'cross-delete-modal';
+        modal.className = 'modal-overlay';
+        document.body.appendChild(modal);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeCrossDeleteConfirm(); });
+    }
+    modal.style.display = 'flex';
+    modal.innerHTML = `
+        <div class="modal" style="width:420px;">
+            <h3>确认删除</h3>
+            <p style="color:var(--text-sub);font-size:14px;line-height:1.6;margin:12px 0 20px;">
+                确定删除「<b>${escapeHtml(item.dish)}</b>」这条美食参考吗？<br>
+                对应的评价与图片也会一并删除，无法恢复。
+            </p>
+            <div class="action-row" style="justify-content:flex-end;gap:8px;">
+                <button class="btn-soft" id="cross-delete-cancel">取消</button>
+                <button class="btn-danger" id="cross-delete-confirm">确认删除</button>
+            </div>
+        </div>
+    `;
+    $('#cross-delete-cancel').onclick = closeCrossDeleteConfirm;
+    $('#cross-delete-confirm').onclick = async () => {
+        const fid = _pendingCrossDelete?.fid;
+        if (!fid) return;
+        const confirmBtn = $('#cross-delete-confirm');
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = '删除中…';
+        if (btn) btn.disabled = true;
+        try {
+            const res = await API.CROSS_DEL(fid);
+            if (res.error) { showToast(res.error); return; }
+            showToast('已删除');
+            closeCrossDeleteConfirm();
+            await refreshAll();
+            renderCanteenPage();
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    };
+}
+
+function closeCrossDeleteConfirm() {
+    const modal = $('#cross-delete-modal');
+    if (modal) modal.style.display = 'none';
+    _pendingCrossDelete = null;
+}
+
+// ============ 跨校美食详情弹窗 ============
+function openCrossDetail(fid) {
+    const item = state.data?.cross_foods?.find(f => f.fid === fid);
+    if (!item) return;
+
+    const ratings = (item.reviews || []).map(r => r.rating).filter(x => 1 <= x && x <= 5);
+    const avg = ratings.length ? (ratings.reduce((a,b)=>a+b,0)/ratings.length) : 0;
+    const roundedStars = Math.round(avg);
+
+    // 惰性创建 modal
+    let modal = $('#cross-detail-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'cross-detail-modal';
+        modal.className = 'modal-overlay';
+        document.body.appendChild(modal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeCrossDetail();
+        });
+    }
+    modal.style.display = 'flex';
+    modal.innerHTML = `
+        <div class="modal cross-detail-modal" style="width:560px;max-height:85vh;display:flex;flex-direction:column;">
+            <div class="cross-detail-head">
+                <div class="cross-detail-title-group">
+                    <div class="cross-detail-school">${escapeHtml(item.school)}</div>
+                    <h3 class="cross-detail-dish">${escapeHtml(item.dish)}</h3>
+                </div>
+                <button class="cross-detail-close" id="cross-detail-close-btn" title="关闭">×</button>
+            </div>
+
+            <div class="cross-detail-body" style="flex:1;overflow-y:auto;">
+                <div class="cross-detail-intro">${escapeHtml(item.intro || '')}</div>
+
+                <!-- 综合评分 -->
+                <div class="cross-detail-rating-block">
+                    <span class="cross-detail-label">综合评分</span>
+                    <span class="cross-detail-stars">${'★'.repeat(roundedStars)}${'☆'.repeat(5-roundedStars)}</span>
+                    <span class="cross-detail-avg">${avg ? avg.toFixed(1) : '暂无'}分</span>
+                    <span class="cross-detail-count">${ratings.length} 条评价</span>
+                </div>
+
+                <!-- 提交评价 -->
+                <div class="cross-detail-submit">
+                    <div class="star-row cross-star-row" id="cross-star-row">
+                        <span class="star" data-star="1">★</span>
+                        <span class="star" data-star="2">★</span>
+                        <span class="star" data-star="3">★</span>
+                        <span class="star" data-star="4">★</span>
+                        <span class="star" data-star="5">★</span>
+                        <span class="star-tip" id="cross-star-tip">点击星星评分</span>
+                    </div>
+                    <textarea id="cross-review-text" rows="2" placeholder="写几句你的感受（可填）"></textarea>
+                    <div id="cross-review-uploader"></div>
+                    <button class="btn-primary" id="cross-review-submit">提交评价</button>
+                </div>
+
+                <!-- 评价列表 -->
+                <h4 class="review-list-title">全部评价（${ratings.length}）</h4>
+                <div id="cross-review-list" class="cross-review-list"></div>
+            </div>
+        </div>
+    `;
+
+    // 注入 uploader
+    const crossUploader = createImageUploader();
+    $('#cross-review-uploader').appendChild(crossUploader.element);
+
+    // 评价列表（倒序）
+    const listBox = $('#cross-review-list');
+    listBox.innerHTML = '';
+    const sortedReviews = (item.reviews || []).slice().reverse();
+    if (!sortedReviews.length) {
+        listBox.innerHTML = `<div class="review-empty">还没有评价，来做第一个吧。</div>`;
+    } else {
+        sortedReviews.slice(0, 50).forEach(r => {
+            const div = document.createElement('div');
+            div.className = 'review-item';
+            const stars = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+            const time = new Date(r.time * 1000);
+            const timeStr = `${time.getMonth()+1}/${time.getDate()} ${time.getHours().toString().padStart(2,'0')}:${time.getMinutes().toString().padStart(2,'0')}`;
+            const imagesHtml = (r.images && r.images.length)
+                ? `<div class="review-images">${r.images.map((src,i) => `<img src="${src}" alt="" data-src="${src}" data-i="${i}">`).join('')}</div>`
+                : '';
+            div.innerHTML = `
+                <div class="review-head">
+                    <span class="review-rating">${stars}</span>
+                    <span class="review-time">${timeStr}</span>
+                </div>
+                ${r.text ? `<div class="review-body">${escapeHtml(r.text)}</div>` : ''}
+                ${imagesHtml}
+            `;
+            // 点击缩略图 → 大图查看
+            if (r.images && r.images.length) {
+                div.querySelectorAll('.review-images img').forEach(thumb => {
+                    thumb.onclick = (e) => {
+                        e.stopPropagation();
+                        openLightbox(r.images, parseInt(thumb.dataset.i));
+                    };
+                });
+            }
+            listBox.appendChild(div);
+        });
+    }
+
+    // 关闭
+    $('#cross-detail-close-btn').onclick = closeCrossDetail;
+
+    // 星星交互
+    let chosenStar = 0;
+    const starRow = $('#cross-star-row');
+    const tipEl = $('#cross-star-tip');
+    const updateCrossStars = () => {
+        $$('#cross-star-row .star').forEach((s, i) => s.classList.toggle('active', i < chosenStar));
+        tipEl.textContent = chosenStar ? `${chosenStar} 星 · ${['很差','一般','还行','不错','很棒'][chosenStar-1]}` : '点击星星评分';
+    };
+    $$('#cross-star-row .star').forEach(star => {
+        star.addEventListener('click', () => { chosenStar = parseInt(star.dataset.star); updateCrossStars(); });
+        star.addEventListener('mouseenter', () => {
+            const n = parseInt(star.dataset.star);
+            $$('#cross-star-row .star').forEach((s, i) => s.classList.toggle('active', i < n));
+        });
+    });
+    starRow.addEventListener('mouseleave', updateCrossStars);
+
+    // 提交
+    const submitBtn = $('#cross-review-submit');
+    submitBtn.onclick = async () => {
+        if (!chosenStar) { showToast('先打星'); return; }
+        const text = $('#cross-review-text').value.trim();
+        const hit = checkBannedText(text);
+        if (hit) { showToast(`内容包含违规词汇「${hit}」，请修改后再提交`); return; }
+        const images = crossUploader.getImages();
+        submitBtn.disabled = true;
+        submitBtn.textContent = '提交中…';
+        try {
+            const res = await API.CROSS_REVIEW({fid: fid, rating: chosenStar, text, images});
+            if (res.error) { showToast(res.error); return; }
+            showToast('评价已提交');
+            closeCrossDetail();
+            await refreshAll();
+            renderCanteenPage();
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '提交评价';
+        }
+    };
+}
+
+function closeCrossDetail() {
+    const modal = $('#cross-detail-modal');
+    if (modal) modal.style.display = 'none';
 }
 
 // ============ 对话页 ============

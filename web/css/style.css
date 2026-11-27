@@ -271,6 +271,29 @@ input, textarea { font-family: inherit; outline: none; }
 .feature-orange .feature-deco { background: rgba(240,140,0,.07); }
 .feature-green  .feature-deco { background: rgba(18,184,134,.07); }
 
+/* 今日小行动可编辑 textarea */
+.task-edit {
+    width: 100%;
+    background: rgba(255,255,255,.5);
+    border: 1px dashed rgba(240,140,0,.4);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 14px;
+    color: var(--text);
+    resize: vertical;
+    min-height: 32px;
+    line-height: 1.5;
+    font-family: inherit;
+    margin-top: 8px;
+    transition: border-color .15s, background .15s;
+}
+.task-edit:focus {
+    border-style: solid;
+    border-color: var(--primary);
+    background: rgba(255,255,255,.9);
+}
+.task-edit::placeholder { color: var(--muted); }
+
 .metric-title { font-size: 14px; font-weight: bold; color: var(--text); margin-bottom: 2px; }
 .metric-value-row { display: flex; align-items: flex-end; margin-top: 6px; position: relative; z-index: 1; }
 .metric-value { font-size: 28px; font-weight: 800; color: var(--primary); letter-spacing: -0.02em; }
@@ -365,6 +388,405 @@ input, textarea { font-family: inherit; outline: none; }
     font-size: 12px; font-weight: bold;
 }
 .btn.btn-done { background: #E8F8F2; color: var(--success); }
+
+/* ============ 校园食堂 ============ */
+.canteen-card { margin-bottom: 16px; }
+.canteen-card h3 { font-size: 15px; font-weight: bold; margin-bottom: 10px; }
+.canteen-card h4 { font-size: 14px; font-weight: bold; margin: 12px 0 6px; color: var(--text-sub); }
+
+/* Tab 切换 */
+.tab-row { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
+.tab-btn {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 13px;
+    color: var(--text-sub);
+    transition: all .15s;
+}
+.tab-btn.active { background: var(--primary-soft); color: var(--primary-dark); border-color: var(--primary); font-weight: 600; }
+.tab-btn:hover:not(.active) { border-color: var(--primary); }
+.canteen-add-btn { margin-left: auto; }
+
+/* 食堂列表 */
+.canteen-list { display: flex; flex-direction: column; gap: 8px; }
+.canteen-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    transition: box-shadow .15s, border-color .15s;
+    cursor: pointer;
+}
+.canteen-item:hover { box-shadow: 0 2px 8px rgba(108,92,231,.1); border-color: var(--primary); }
+.canteen-main { flex: 1; min-width: 0; }
+.canteen-name { font-size: 14px; font-weight: bold; color: var(--text); }
+.canteen-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.canteen-specialty-tag {
+    display: inline-block;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 4px;
+    margin-right: 4px;
+}
+.canteen-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.canteen-edit, .canteen-del {
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 4px;
+}
+.canteen-edit { background: var(--primary-soft); color: var(--primary-dark); }
+.canteen-edit:hover { background: #E7E2FF; }
+.canteen-del { background: #FDECEC; color: var(--danger); }
+.canteen-del:hover { background: #FBDDDD; }
+.canteen-empty { text-align: center; color: var(--muted); font-size: 13px; padding: 14px 0; }
+
+/* 排行榜 */
+.canteen-ranking { display: flex; flex-direction: column; gap: 6px; }
+.rank-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid var(--line);
+    cursor: pointer;
+    transition: box-shadow .15s;
+}
+.rank-item:hover { box-shadow: 0 2px 8px rgba(108,92,231,.1); }
+.rank-num {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: bold;
+    background: var(--primary-soft); color: var(--primary);
+    flex-shrink: 0;
+}
+.rank-item:nth-child(1) .rank-num { background: linear-gradient(135deg, #FDE68A, #F59E0B); color: #fff; }
+.rank-item:nth-child(2) .rank-num { background: linear-gradient(135deg, #E5E7EB, #9CA3AF); color: #fff; }
+.rank-item:nth-child(3) .rank-num { background: linear-gradient(135deg, #FED7AA, #D97706); color: #fff; }
+.rank-main { flex: 1; min-width: 0; }
+.rank-name { font-size: 14px; font-weight: bold; }
+.rank-stars { font-size: 12px; color: var(--warning); margin-top: 2px; }
+.rank-meta { font-size: 12px; color: var(--muted); flex-shrink: 0; }
+
+/* 评价面板 */
+.canteen-review-panel { border: 1px solid var(--primary); }
+.review-panel-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.review-panel-head h3 { font-size: 16px; font-weight: bold; }
+.review-add { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.star-row { display: flex; align-items: center; gap: 4px; }
+.star {
+    font-size: 26px;
+    color: #E5E7EB;
+    cursor: pointer;
+    transition: color .15s;
+    user-select: none;
+    line-height: 1;
+}
+.star.active { color: #F59E0B; }
+.star:hover { color: #F59E0B; }
+.star-tip { font-size: 12px; color: var(--muted); margin-left: 8px; }
+.review-add textarea {
+    background: #F7F6FC;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+    resize: vertical;
+}
+.review-add textarea:focus { border-color: var(--primary); }
+
+.review-list-title { font-size: 13px; font-weight: bold; color: var(--text-sub); margin-top: 6px; margin-bottom: 6px; }
+.review-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+.review-empty { color: var(--muted); font-size: 12px; text-align: center; padding: 8px 0; }
+.review-item {
+    border-left: 2px solid var(--primary-soft);
+    padding: 6px 10px;
+    font-size: 13px;
+    background: #fff;
+}
+.review-item .review-head { display: flex; justify-content: space-between; margin-bottom: 2px; }
+.review-item .review-rating { color: #F59E0B; font-size: 13px; }
+.review-item .review-time { font-size: 11px; color: var(--muted); }
+.review-item .review-body { color: var(--text); line-height: 1.5; }
+
+/* 跨校美食 */
+.cross-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+.cross-item {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fff;
+    font-size: 13px;
+    position: relative;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+.cross-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(108,92,231,.12);
+    border-color: var(--primary);
+}
+.cross-item .cross-school { font-weight: bold; color: var(--primary-dark); font-size: 12px; }
+.cross-item .cross-dish { font-weight: bold; color: var(--text); margin-top: 2px; }
+.cross-item .cross-intro { color: var(--text-sub); font-size: 12px; margin-top: 4px; line-height: 1.5; }
+.cross-item .cross-del {
+    position: absolute; top: 8px; right: 8px;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: #fff;
+    color: var(--danger);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .18s, background .18s, transform .15s;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1;
+}
+.cross-item:hover .cross-del,
+.cross-del:focus-visible { opacity: 1; }
+.cross-item .cross-del:hover { background: #FDECEC; transform: scale(1.08); }
+.cross-item .cross-del:disabled { cursor: not-allowed; opacity: .6; }
+.cross-rating {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--warning);
+}
+.cross-rating-num { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.cross-no-rating { color: var(--muted); font-size: 11px; }
+.cross-add-row { display: flex; gap: 8px; margin-top: 8px; align-items: flex-start; }
+.cross-add-row input {
+    background: #F7F6FC;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+}
+
+/* ============ 跨校美食详情弹窗 ============ */
+.cross-detail-modal { overflow: hidden; padding: 0; }
+.cross-detail-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+}
+.cross-detail-title-group { flex: 1; }
+.cross-detail-school {
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--primary);
+}
+.cross-detail-dish {
+    font-size: 20px;
+    font-weight: bold;
+    margin-top: 2px;
+    letter-spacing: -0.01em;
+}
+.cross-detail-close {
+    font-size: 22px;
+    color: var(--muted);
+    background: none;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0 4px;
+    border-radius: 4px;
+    transition: color .15s;
+}
+.cross-detail-close:hover { color: var(--text); }
+.cross-detail-body { padding: 16px 20px 20px; }
+.cross-detail-intro {
+    font-size: 14px;
+    color: var(--text-sub);
+    line-height: 1.7;
+    margin-bottom: 14px;
+}
+.cross-detail-rating-block {
+    background: var(--primary-soft);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+.cross-detail-label { font-size: 12px; color: var(--primary-dark); font-weight: bold; }
+.cross-detail-stars { font-size: 20px; color: var(--warning); letter-spacing: 1px; }
+.cross-detail-avg { font-size: 14px; font-weight: bold; color: var(--primary-dark); }
+.cross-detail-count { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+.cross-detail-submit {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: #FAFAFE;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    margin-bottom: 16px;
+}
+.cross-detail-submit textarea {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+    resize: vertical;
+}
+.cross-detail-submit textarea:focus { border-color: var(--primary); }
+.cross-detail-submit .btn-primary { align-self: flex-end; }
+
+.cross-review-list {
+    max-height: 260px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* ============ 图片上传组件 ============ */
+.img-uploader {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+.img-upload-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1px dashed var(--primary);
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .15s, border-style .15s;
+    width: fit-content;
+}
+.img-upload-btn:hover {
+    background: #E7E2FF;
+    border-style: solid;
+}
+.img-thumb-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.img-thumb {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--line);
+    flex-shrink: 0;
+    cursor: zoom-in;
+}
+.img-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.img-thumb-del {
+    position: absolute;
+    top: 1px; right: 1px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: rgba(0,0,0,.55);
+    color: #fff;
+    font-size: 13px;
+    line-height: 14px;
+    text-align: center;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+}
+
+/* 评价列表里的图片缩略图 */
+.review-images {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+}
+.review-images img {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 6px;
+    cursor: zoom-in;
+    border: 1px solid var(--line);
+    transition: transform .15s;
+}
+.review-images img:hover {
+    transform: scale(1.05);
+}
+
+/* ============ 大图查看弹窗 ============ */
+.lightbox {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.85);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+}
+.lightbox-inner {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.lightbox-inner img {
+    max-width: 85vw;
+    max-height: 85vh;
+    border-radius: 8px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+}
+.lightbox-close,
+.lightbox-prev,
+.lightbox-next {
+    position: absolute;
+    background: rgba(255,255,255,.2);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 22px;
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s;
+}
+.lightbox-close { top: -50px; right: 0; font-size: 28px; }
+.lightbox-prev { left: -60px; }
+.lightbox-next { right: -60px; }
+.lightbox-close:hover,
+.lightbox-prev:hover,
+.lightbox-next:hover { background: rgba(255,255,255,.4); }
+.lightbox-counter {
+    position: absolute;
+    bottom: -36px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,.8);
+    font-size: 13px;
+}
 
 /* ============ 对话页 ============ */
 #page-chat { display: none; flex-direction: column; height: 100%; }

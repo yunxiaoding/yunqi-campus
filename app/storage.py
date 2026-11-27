@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 from . import config
-from .models import AppData
+from .models import AppData, _ensure_canteen_seed
 
 
 class Storage:
@@ -18,17 +18,23 @@ class Storage:
         self.path = Path(path) if path else config.data_file()
 
     def load(self) -> AppData:
-        """读取数据；文件不存在或损坏时返回空数据。"""
+        """读取数据；文件不存在或损坏时返回空数据，并确保跨校美食预置已注入。"""
         if not self.path.exists():
-            return AppData()
+            data = AppData()
+            _ensure_canteen_seed(data.canteen)
+            return data
         try:
             with open(self.path, "r", encoding="utf-8") as fh:
                 raw = json.load(fh)
             if not isinstance(raw, dict):
-                return AppData()
+                data = AppData()
+                _ensure_canteen_seed(data.canteen)
+                return data
             return AppData.from_dict(raw)
         except (OSError, ValueError, TypeError):
-            return AppData()
+            data = AppData()
+            _ensure_canteen_seed(data.canteen)
+            return data
 
     def save(self, data: AppData) -> bool:
         """原子写入，避免写一半损坏原文件。"""
