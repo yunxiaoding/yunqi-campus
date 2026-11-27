@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>云栖——校园沟通助手</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Toast 提示 -->
+    <div id="toast" class="toast" style="display:none;"></div>
+
+    <div class="app">
+        <!-- 左侧导航栏 -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo">栖</div>
+                <div class="brand-text">
+                    <div class="brand-name">云栖</div>
+                    <div class="brand-sub">校园沟通助手</div>
+                </div>
+            </div>
+
+            <nav class="nav">
+                <button class="nav-item active" data-page="home">首页</button>
+                <button class="nav-item" data-page="chat">对话</button>
+                <button class="nav-item" data-page="archive">校园档案</button>
+                <button class="nav-item" data-page="settings">设置</button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="divider"></div>
+                <div class="privacy">数据只保存在本机</div>
+                <div class="disclaimer">提供沟通建议，<br>不替代专业心理咨询。</div>
+            </div>
+        </aside>
+
+        <!-- 右侧内容区 -->
+        <main class="content">
+
+            <!-- ============ 首页 ============ -->
+            <section id="page-home" class="page active">
+                <div class="page-body">
+
+                    <!-- 新增：Hero 三段式头部 -->
+                    <div class="hero-section">
+                        <div id="hero-chip" class="hero-chip">本周新增 0 条对话</div>
+                        <h1 class="hero-title">先接住情绪，再给你<span class="hero-title-highlight">一句话</span></h1>
+                        <p class="hero-subtitle">输入你遇到的场景，立刻得到怎么说、怎么做、怎么开口。</p>
+
+                        <!-- 新增：Hero 搜索框（真实可提交） -->
+                        <form class="hero-search" id="hero-search-form" onsubmit="return false;">
+                            <input id="hero-search-input" type="text"
+                                placeholder="描述你要处理的场景，立刻得到怎么说" autocomplete="off">
+                            <button type="submit" id="hero-search-btn" class="hero-search-btn" aria-label="搜索">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6C5CE7"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="7"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- 旧 home-header / daily-tip 仍保留 DOM，JS 继续往里填，视觉上隐藏 -->
+                    <div class="home-header home-legacy">
+                        <h1 id="greeting" class="greeting">早上好，同学</h1>
+                        <div id="date-text" class="date-text">2026 年 11 月 27 日 · 周四</div>
+                    </div>
+
+                    <div class="daily-tip home-legacy">
+                        <span class="tip-label">今日一句</span>
+                        <span id="daily-tip-text" class="tip-text"></span>
+                    </div>
+
+                    <!-- 圆形入口矩阵（六列两行，JS 注入 12 项） -->
+                    <div class="entry-wrap">
+                        <div id="scenes-grid" class="entry-grid"></div>
+                    </div>
+
+                    <!-- 三张渐变指标卡 -->
+                    <div class="metrics">
+                        <div class="card metric-card feature-card feature-purple">
+                            <div class="feature-deco"></div>
+                            <div class="metric-title">状态指数 · 近 7 天</div>
+                            <div class="metric-value-row">
+                                <span id="mood-score" class="metric-value">--</span>
+                                <span class="metric-unit">/ 100</span>
+                            </div>
+                            <div id="mood-trend" class="tag"></div>
+                            <div id="mood-note" class="metric-note"></div>
+                        </div>
+                        <div class="card metric-card feature-card feature-orange">
+                            <div class="feature-deco"></div>
+                            <div class="metric-title">今日小行动</div>
+                            <div id="task-text" class="metric-task-text"></div>
+                            <div id="task-streak" class="metric-streak"></div>
+                            <button id="task-toggle" class="btn" style="margin-top:8px;"></button>
+                        </div>
+                        <div class="card metric-card feature-card feature-green">
+                            <div class="feature-deco"></div>
+                            <div class="metric-title">本周对话</div>
+                            <div class="metric-value-row">
+                                <span id="week-count" class="metric-value">0</span>
+                                <span class="metric-unit">条</span>
+                            </div>
+                            <div id="scene-count" class="metric-note"></div>
+                            <div class="metric-note muted">对话只保存在本机，可随时导出。</div>
+                        </div>
+                    </div>
+
+                    <!-- 最近对话（横滚卡片条） -->
+                    <div class="section-head">
+                        <h2>最近对话</h2>
+                    </div>
+                    <div id="recent-list" class="recent-list"></div>
+
+                </div>
+
+            </section>
+
+            <!-- ============ 对话页 ============ -->
+            <section id="page-chat" class="page">
+                <div class="chat-header">
+                    <div class="chat-title-box">
+                        <div id="chat-title" class="chat-title">新生适应</div>
+                        <div id="chat-desc" class="chat-desc"></div>
+                    </div>
+                    <button class="btn-primary" id="pick-scene-btn">切换场景</button>
+                </div>
+
+                <div id="chat-messages" class="chat-messages"></div>
+
+                <div class="chat-footer">
+                    <div id="quick-row" class="quick-row"></div>
+                    <div class="input-row">
+                        <textarea id="chat-input" rows="2" placeholder="说出你遇到的事，Enter 发送，Shift+Enter 换行"></textarea>
+                        <button id="chat-send" class="btn-primary btn-send">发送</button>
+                    </div>
+                    <div class="input-hint">Enter 发送 · Shift+Enter 换行 · 对话只保存在本机</div>
+                </div>
+            </section>
+
+            <!-- ============ 校园档案页 ============ -->
+            <section id="page-archive" class="page">
+                <div class="page-body">
+                    <h1 class="page-title">校园档案</h1>
+                    <p class="page-subtitle">记下一位你在意或需要打交道的联系人，对话时会自动参考这些信息。</p>
+
+                    <div class="card archive-card">
+                        <h3>基本认识</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>称呼 / 昵称</label>
+                                <input id="archive-nickname" type="text" placeholder="例如：小林、张老师">
+                            </div>
+                            <div class="form-group">
+                                <label>当前相处状态</label>
+                                <input id="archive-relation" type="text" placeholder="例如：刚开始认识、同组做项目">
+                            </div>
+                        </div>
+                        <label class="form-label">身份</label>
+                        <div id="archive-identity" class="chip-group"></div>
+                    </div>
+
+                    <div class="card archive-card">
+                        <h3>在意的事与雷区</h3>
+                        <label class="form-label">在意的事 / 喜欢的话题</label>
+                        <div id="archive-likes" class="tag-container"></div>
+                        <div class="tag-input-row">
+                            <input id="archive-like-input" type="text" placeholder="例如：摄影、考研">
+                            <button class="btn-soft" data-add="like">添加</button>
+                        </div>
+
+                        <label class="form-label">雷区 / 不要碰的话题</label>
+                        <div id="archive-avoids" class="tag-container"></div>
+                        <div class="tag-input-row">
+                            <input id="archive-avoid-input" type="text" placeholder="例如：不要提身高、不喜欢被催">
+                            <button class="btn-soft" data-add="avoid">添加</button>
+                        </div>
+                    </div>
+
+                    <div class="card archive-card">
+                        <h3>重要日期</h3>
+                        <div id="archive-dates" class="date-list"></div>
+                        <div class="date-add-row">
+                            <div class="date-field">
+                                <label>名称</label>
+                                <input id="archive-date-title" type="text" placeholder="生日" style="width:140px;">
+                            </div>
+                            <div class="date-field">
+                                <label>日期</label>
+                                <input id="archive-date-value" type="text" placeholder="03-12" style="width:120px;">
+                            </div>
+                            <button class="btn-soft" data-add="date" style="margin-top:20px;">添加</button>
+                        </div>
+                    </div>
+
+                    <div class="card archive-card">
+                        <h3>备注</h3>
+                        <textarea id="archive-note" rows="3" placeholder="其他想记下的信息…"></textarea>
+                    </div>
+
+                    <div class="action-row">
+                        <span class="muted">档案只保存在本机，可随时修改。</span>
+                        <button id="archive-save" class="btn-primary">保存档案</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============ 设置页 ============ -->
+            <section id="page-settings" class="page">
+                <div class="page-body">
+                    <h1 class="page-title">设置</h1>
+                    <p class="page-subtitle">调整话术风格与数据管理方式，所有设置只保存在本机。</p>
+
+                    <div class="card">
+                        <h3>话术风格</h3>
+                        <p class="hint">影响建议与话术的语气，不影响安全规则。</p>
+                        <div id="settings-style" class="chip-group"></div>
+                    </div>
+
+                    <div class="card">
+                        <h3>AI 接入（可选）</h3>
+                        <p class="hint">留空时使用本地引擎，断网也能完整演示；填写后优先调用真实模型，失败自动回退本地。</p>
+                        <div class="form-group">
+                            <label>接口地址</label>
+                            <input id="settings-url" type="text" placeholder="例如：https://api.example.com/v1">
+                        </div>
+                        <div class="form-group">
+                            <label>模型名称</label>
+                            <input id="settings-model" type="text" placeholder="例如：gpt-4o-mini、deepseek-chat">
+                        </div>
+                        <div class="form-group">
+                            <label>API 密钥</label>
+                            <div class="key-row">
+                                <input id="settings-key" type="password" placeholder="留空则不使用 AI">
+                                <button class="btn-soft" id="settings-key-toggle">显示</button>
+                            </div>
+                        </div>
+                        <div class="action-row" style="margin-top:10px;">
+                            <button id="settings-save" class="btn-primary">保存设置</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>数据管理</h3>
+                        <p class="hint">数据文件位置：<span id="settings-data-file" style="font-family:monospace;word-break:break-all;"></span></p>
+                        <div class="action-row">
+                            <button id="settings-export" class="btn-soft">导出 JSON</button>
+                            <button id="settings-clear" class="btn-danger">清空全部数据</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>关于云栖</h3>
+                        <div class="about-text">
+                            <div><b>云栖——校园沟通助手</b> V1.0.0（Web 版）</div>
+                            <div>开发语言：Python（仅标准库，无第三方依赖）</div>
+                            <div>开发工具：TRAE</div>
+                            <div>适用场景：校园沟通与关系处理，提供建议与参考话术。</div>
+                            <div>安全声明：不做心理诊断，不替代专业心理咨询。</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- 切换场景弹窗 -->
+    <div id="scene-picker" class="modal-overlay" style="display:none;">
+        <div class="modal">
+            <h3>选择一个场景</h3>
+            <div id="scene-picker-grid" class="scene-picker-grid"></div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
