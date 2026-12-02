@@ -18,6 +18,9 @@ campus_data.json
 export*.json
 *.log
 
+# 测试用例生成产物（18MB+，可用 python _test_case_gen.py 重新生成）
+_test_cases.md
+
 # 运行时数据（用户上传的评价图片等，仅保存在本机）
 data/
 

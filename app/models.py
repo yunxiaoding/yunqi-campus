@@ -153,23 +153,40 @@ class TaskState:
 
 @dataclass
 class CanteenReview:
-    """一条食堂评价（整星评分 + 文字 + 图片 + 时间）。"""
+    """一条食堂评价（整星评分 + 文字 + 图片 + 时间 + 来源 + 唯一评论ID）。"""
 
     rating: int = 0        # 1~5 星
     text: str = ""
     images: list = field(default_factory=list)   # [str] 相对访问路径，如 "/images/canteen/xxx.jpg"
     time: float = field(default_factory=time.time)
+    rid: str = ""          # 评论唯一标识（时间戳+随机数），历史数据缺 → 运行时兜底
+    source: str = "user"   # "user" 用户提交 / "system" 预置评论
 
     def to_dict(self) -> dict:
-        return {"rating": self.rating, "text": self.text, "images": list(self.images), "time": self.time}
+        return {
+            "rating": self.rating, "text": self.text,
+            "images": list(self.images), "time": self.time,
+            "rid": self.rid,
+            "source": self.source or "system",
+        }
 
     @classmethod
     def from_dict(cls, raw: dict) -> "CanteenReview":
+        # 兼容历史数据：无 source → 默认 system（不可删）
+        source_raw = raw.get("source")
+        source = source_raw if source_raw in ("user", "system") else "system"
+        # 兼容历史数据：无 rid → 运行时用 time + 随机生成唯一 ID
+        rid_val = str(raw.get("rid") or "").strip()
+        if not rid_val:
+            import random as _rnd
+            rid_val = f"r_{int(float(raw.get('time', 0)) * 1000)}_{_rnd.randint(100, 999)}"
         return cls(
             rating=int(raw.get("rating", 0)),
             text=str(raw.get("text", "")),
             images=[str(x) for x in (raw.get("images", []) or [])],
             time=float(raw.get("time", time.time())),
+            rid=rid_val,
+            source=source,
         )
 
 
@@ -371,5 +388,5 @@ def _ensure_canteen_seed(hub: CanteenHub) -> None:
     for fid, school, dish, intro, reviews in presets:
         hub.cross_foods.append(CrossFoodItem(
             fid=fid, school=school, dish=dish, intro=intro, user_added=False,
-            reviews=[CanteenReview(rating=r, text=t) for r, t in reviews],
+            reviews=[CanteenReview(rating=r, text=t, source="system") for r, t in reviews],
         ))

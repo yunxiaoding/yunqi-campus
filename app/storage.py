@@ -30,7 +30,11 @@ class Storage:
                 data = AppData()
                 _ensure_canteen_seed(data.canteen)
                 return data
-            return AppData.from_dict(raw)
+            data = AppData.from_dict(raw)
+            # 兜底：即使文件存在，也确保 cross_foods 预置已注入
+            # （seed 内部有 if hub.cross_foods: return，非空不会重复）
+            _ensure_canteen_seed(data.canteen)
+            return data
         except (OSError, ValueError, TypeError):
             data = AppData()
             _ensure_canteen_seed(data.canteen)

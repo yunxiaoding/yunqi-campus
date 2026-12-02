@@ -513,10 +513,26 @@ input, textarea { font-family: inherit; outline: none; }
     font-size: 13px;
     background: #fff;
 }
-.review-item .review-head { display: flex; justify-content: space-between; margin-bottom: 2px; }
+.review-item .review-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; gap: 8px; }
 .review-item .review-rating { color: #F59E0B; font-size: 13px; }
 .review-item .review-time { font-size: 11px; color: var(--muted); }
 .review-item .review-body { color: var(--text); line-height: 1.5; }
+
+/* 评论删除按钮 */
+.review-delete-btn {
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.2s;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+.review-delete-btn:hover { color: #e74c3c; }
+.review-delete-btn.disabled { color: #ccc; cursor: not-allowed; }
+
+/* 空评论占位（与主空态区分） */
+.review-list .review-empty { text-align: center; color: var(--muted); font-size: 12px; padding: 12px 0; }
 
 /* 跨校美食 */
 .cross-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }

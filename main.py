@@ -18,6 +18,7 @@ import os
 import re
 import sys
 import threading
+import random
 import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -547,10 +548,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._api_canteen_delete(body)
             if path == "/api/canteen/review":
                 return self._api_canteen_review(body)
+            if path == "/api/canteen/review/delete":
+                return self._api_canteen_review_delete(body)
             if path == "/api/canteen/cross_add":
                 return self._api_canteen_cross_add(body)
             if path == "/api/canteen/cross_delete":
                 return self._api_canteen_cross_delete(body)
+            if path == "/api/canteen/cross_review_delete":
+                return self._api_canteen_cross_review_delete(body)
             if path == "/api/canteen/cross_review":
                 return self._api_canteen_cross_review(body)
             _json_response(self, 404, {"error": "unknown endpoint"})
@@ -763,10 +768,122 @@ class Handler(BaseHTTPRequestHandler):
                     target = c; break
             if not target:
                 return _json_response(self, 404, {"error": "not found"})
-            target.reviews.append(CanteenReview(rating=rating, text=text, images=saved_paths))
+            rev = CanteenReview(rating=rating, text=text, images=saved_paths, source="user")
+            rev.rid = f"r_{int(rev.time * 1000)}_{random.randint(100, 999)}"
+            target.reviews.append(rev)
             _storage.save(_data)
         _bump_version()
         _json_response(self, 200, {"ok": True, "images": saved_paths})
+
+    def _api_canteen_review_delete(self, body: dict):
+        """删除食堂单条评论。
+
+        请求参数（按规格精确名称，dish_id 按现有模型忽略）：
+            canteen_id / cid      —— 食堂唯一 ID
+            dish_id               —— 规格参数，项目模型无此字段，忽略
+            review_id / time      —— 评论唯一标识，用时间戳匹配现有 CanteenReview.time
+
+        返回：{"ok": True, "data": {"score": float, "review_count": int, "reviews": [...]}}
+        """
+        global _data
+
+        # 1) 参数校验（兼容规格 canteen_id 和项目现有 cid）
+        cid_raw = body.get("canteen_id") or body.get("cid") or ""
+        review_id_raw = body.get("review_id") or body.get("time") or ""
+        cid = str(cid_raw).strip()
+        review_id_str = str(review_id_raw).strip()
+
+        if not cid or not review_id_str:
+            return _json_response(self, 400, {"ok": False, "error": "参数不完整"})
+
+        # review_id 优先用 rid（唯一字符串），也兼容 time（float）
+        review_id_str = str(review_id_raw).strip()
+        review_time = None
+        try:
+            review_time = float(review_id_str)
+        except ValueError:
+            pass
+        review_index = body.get("review_index")
+
+        try:
+            with _LOCK:
+                # 2) 定位食堂
+                target = None
+                for c in _data.canteen.canteens:
+                    if c.cid == cid:
+                        target = c; break
+                if not target:
+                    return _json_response(self, 404, {"ok": False, "error": "食堂不存在"})
+
+                old_reviews = list(target.reviews)
+
+                # 3) 定位评论（rid 优先 → time 兜底 → index 兜底）
+                matched_review = None
+
+                # 3a. 优先 rid 精确匹配
+                for i, r in enumerate(target.reviews):
+                    if r.rid and r.rid == review_id_str:
+                        matched_review = (i, r); break
+
+                if matched_review is None and review_time is not None:
+                    # 3b. 兜底：用 time 精确匹配
+                    for i, r in enumerate(target.reviews):
+                        if abs(r.time - review_time) < 1e-6:
+                            matched_review = (i, r); break
+
+                if matched_review is None and review_index is not None:
+                    # 3c. 最后兜底：用 index
+                    try:
+                        idx = int(review_index)
+                        if 0 <= idx < len(target.reviews):
+                            matched_review = (idx, target.reviews[idx])
+                    except (ValueError, TypeError):
+                        pass
+
+                if matched_review is None:
+                    return _json_response(self, 404, {"ok": False, "error": "评论不存在"})
+
+                # 3a. 权限校验：仅 user 评论可删，system（预置/老数据）不可删
+                _, rev = matched_review
+                if rev.source != "user":
+                    return _json_response(self, 403, {"ok": False, "error": "仅可删除自己发布的评论"})
+
+                idx, _ = matched_review
+                target.reviews.pop(idx)
+                removed = True
+
+                # 4) 重新计算评分（保留 1 位小数）
+                remaining = target.reviews
+                if remaining:
+                    avg = sum(r.rating for r in remaining) / len(remaining)
+                    score = round(avg, 1)
+                    review_count = len(remaining)
+                else:
+                    score = 0.0
+                    review_count = 0
+
+                # 5) 持久化
+                ok_save = _storage.save(_data)
+                if not ok_save:
+                    # 保存失败 → 回滚，恢复原数据
+                    target.reviews = old_reviews
+                    return _json_response(self, 500, {"ok": False, "error": "数据保存失败"})
+
+        except Exception as exc:
+            return _json_response(self, 500, {"ok": False, "error": f"删除失败: {exc}"})
+
+        _bump_version()
+
+        # 6) 返回更新后的食堂评分 + 完整评论列表
+        reviews_out = [r.to_dict() for r in target.reviews]
+        return _json_response(self, 200, {
+            "ok": True,
+            "data": {
+                "score": score,
+                "review_count": review_count,
+                "reviews": reviews_out,
+            },
+        })
 
     def _api_canteen_cross_add(self, body: dict):
         global _data
@@ -784,6 +901,78 @@ class Handler(BaseHTTPRequestHandler):
             _storage.save(_data)
         _bump_version()
         _json_response(self, 200, {"ok": True, "fid": fid})
+
+    def _api_canteen_cross_review_delete(self, body: dict):
+        """跨校美食单条评论删除 —— 权限规则与本校食堂完全一致。"""
+        global _data
+
+        fid = str(body.get("fid") or "").strip()
+        review_id_raw = body.get("review_id") or ""
+        review_id_str = str(review_id_raw).strip()
+        if not fid or not review_id_str:
+            return _json_response(self, 400, {"error": "参数不完整"})
+        try:
+            review_time = float(review_id_str)
+        except ValueError:
+            review_time = None
+
+        try:
+            with _LOCK:
+                # 1) 定位 CrossFoodItem
+                target = None
+                for f in _data.canteen.cross_foods:
+                    if f.fid == fid:
+                        target = f; break
+                if not target:
+                    return _json_response(self, 404, {"error": "跨校美食不存在"})
+
+                # 2) 定位评论（rid 优先 → time 兜底）
+                matched = None
+                for i, r in enumerate(target.reviews):
+                    if r.rid and r.rid == review_id_str:
+                        matched = (i, r); break
+
+                if matched is None and review_time is not None:
+                    for i, r in enumerate(target.reviews):
+                        if abs(r.time - review_time) < 1e-6:
+                            matched = (i, r); break
+
+                if matched is None:
+                    return _json_response(self, 404, {"error": "评论不存在"})
+
+                # 3) 权限校验：source != user → 403
+                _, rev = matched
+                if rev.source != "user":
+                    return _json_response(self, 403, {"error": "仅可删除自己发布的评论"})
+
+                # 4) 执行删除
+                idx, _ = matched
+                target.reviews.pop(idx)
+
+                # 5) 重算评分
+                remaining = target.reviews
+                if remaining:
+                    score = round(sum(r.rating for r in remaining) / len(remaining), 1)
+                    review_count = len(remaining)
+                else:
+                    score = 0.0
+                    review_count = 0
+
+                # 6) 持久化
+                if not _storage.save(_data):
+                    return _json_response(self, 500, {"error": "数据保存失败"})
+        except Exception as exc:
+            return _json_response(self, 500, {"error": f"删除失败: {exc}"})
+
+        _bump_version()
+        return _json_response(self, 200, {
+            "ok": True,
+            "data": {
+                "score": score,
+                "review_count": review_count,
+                "reviews": [r.to_dict() for r in target.reviews],
+            },
+        })
 
     def _api_canteen_cross_delete(self, body: dict):
         global _data
@@ -855,7 +1044,9 @@ class Handler(BaseHTTPRequestHandler):
                     target = f; break
             if not target:
                 return _json_response(self, 404, {"error": "not found"})
-            target.reviews.append(CanteenReview(rating=rating, text=text, images=saved_paths))
+            rev = CanteenReview(rating=rating, text=text, images=saved_paths, source="user")
+            rev.rid = f"r_{int(rev.time * 1000)}_{random.randint(100, 999)}"
+            target.reviews.append(rev)
             _storage.save(_data)
         _bump_version()
         _json_response(self, 200, {"ok": True, "images": saved_paths})

@@ -40,6 +40,8 @@ const API = {
     CANTEEN_EDIT: (body) => fetch('/api/canteen/edit',  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
     CANTEEN_DEL:  (cid)  => fetch('/api/canteen/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cid})}).then(r=>r.json()),
     CANTEEN_REVIEW:(body)=> fetch('/api/canteen/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
+    CANTEEN_REVIEW_DEL:(body)=> fetch('/api/canteen/review/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
+    CANTEEN_CROSS_REVIEW_DEL:(body)=> fetch('/api/canteen/cross_review_delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
     CROSS_ADD:    (body) => fetch('/api/canteen/cross_add',   {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
     CROSS_DEL:    (fid)  => fetch('/api/canteen/cross_delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fid})}).then(r=>r.json()),
     CROSS_REVIEW: (body) => fetch('/api/canteen/cross_review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()),
@@ -518,6 +520,71 @@ function bindCanteen() {
         renderCanteenPage();
     });
 
+    // 评论删除按钮：document 全局委托（覆盖本校 + 跨校所有动态渲染按钮）
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.review-delete-btn');
+        if (!btn) return;
+        e.stopPropagation();
+        handleDeleteReview(btn);
+    });
+
+    // 删除评论执行流程：确认 → 禁用按钮 → 请求 → 成功/失败回调
+    function handleDeleteReview(btn) {
+        // 统一读取：本校食堂用 cid，跨校美食用 fid（互斥）
+        const cid = btn.dataset.cid;
+        const fid = btn.dataset.fid;
+        const reviewId = btn.dataset.reviewId;
+
+        // 参数校验（有问题必须提示，禁止静默 return）
+        if (!reviewId || (!cid && !fid)) {
+            console.error('删除按钮参数缺失:', { cid, fid, reviewId, btnOuter: btn.outerHTML.slice(0,100) });
+            alert('删除按钮参数缺失，请刷新页面重试');
+            return;
+        }
+
+        // 二次确认
+        if (!confirm('确定删除这条评论吗？')) return;
+
+        // 按钮置灰 + 禁用（防重复点击）
+        const originalText = btn.textContent;
+        btn.classList.add('disabled');
+        btn.textContent = '删除中...';
+        btn.style.pointerEvents = 'none';
+        btn.style.opacity = '0.6';
+
+        // 根据携带的 ID 分流到不同接口
+        const endpoint = fid ? API.CANTEEN_CROSS_REVIEW_DEL : API.CANTEEN_REVIEW_DEL;
+        const body = fid
+            ? { fid: fid, review_id: reviewId }
+            : { canteen_id: cid, review_id: reviewId };
+
+        endpoint(body).then(res => {
+            // fetch 2xx/4xx 都 resolve（除非网络断），手动判断 ok 字段
+            if (res && res.ok) {
+                renderCanteenPage();
+            } else {
+                // res.error 来自后端返回（400/403/404 都带 error）
+                const msg = (res && res.error) || '删除失败，请重试';
+                const finalMsg = (res && res.error && res.error.includes('仅可删除'))
+                    ? '无法删除系统预置评论' : msg;
+                alert(finalMsg);
+                _restoreBtn(btn, originalText);
+            }
+        }).catch(err => {
+            // 网络异常 / 后端挂了
+            console.error('删除评论请求异常:', err);
+            alert('删除请求失败，请检查网络后重试');
+            _restoreBtn(btn, originalText);
+        });
+    }
+
+    function _restoreBtn(btn, originalText) {
+        btn.classList.remove('disabled');
+        btn.textContent = originalText;
+        btn.style.pointerEvents = '';
+        btn.style.opacity = '';
+    }
+
     // 星星评分
     $$('#review-star-row .star').forEach(star => {
         star.addEventListener('click', () => {
@@ -808,10 +875,13 @@ function renderCanteenPage() {
                     const imagesHtml = (r.images && r.images.length)
                         ? `<div class="review-images">${r.images.map((src,i) => `<img src="${src}" alt="" data-src="${src}" data-i="${i}">`).join('')}</div>`
                         : '';
+                    // 仅用户自己提交的评论（source==='user'）显示删除按钮
+                    const showDelBtn = (r.source === 'user');
                     item.innerHTML = `
                         <div class="review-head">
                             <span class="review-rating">${stars}</span>
                             <span class="review-time">${timeStr}</span>
+                            ${showDelBtn ? `<span class="review-delete-btn" data-cid="${target.cid}" data-review-id="${r.rid}">删除</span>` : ''}
                         </div>
                         ${r.text ? `<div class="review-body">${escapeHtml(r.text)}</div>` : ''}
                         ${imagesHtml}
@@ -1010,10 +1080,12 @@ function openCrossDetail(fid) {
             const imagesHtml = (r.images && r.images.length)
                 ? `<div class="review-images">${r.images.map((src,i) => `<img src="${src}" alt="" data-src="${src}" data-i="${i}">`).join('')}</div>`
                 : '';
+            const showDelBtn = (r.source === 'user');
             div.innerHTML = `
                 <div class="review-head">
                     <span class="review-rating">${stars}</span>
                     <span class="review-time">${timeStr}</span>
+                    ${showDelBtn ? `<span class="review-delete-btn" data-fid="${item.fid}" data-review-id="${r.rid}">删除</span>` : ''}
                 </div>
                 ${r.text ? `<div class="review-body">${escapeHtml(r.text)}</div>` : ''}
                 ${imagesHtml}
@@ -1181,7 +1253,7 @@ function renderMessage(m, isLast) {
             <div class="script-block">
                 <div class="script-top">
                     <span class="script-label">可以直接说</span>
-                    <button class="script-copy" onclick="window.copyText(${JSON.stringify(m.script)})">复制</button>
+                    <button class="script-copy copy-btn" data-text="${escapeHtml(m.script)}">复制</button>
                 </div>
                 <div class="script-text">${escapeHtml(m.script)}</div>
             </div>
@@ -1538,3 +1610,52 @@ async function clearAllData() {
 
 // ============ 启动 ============
 document.addEventListener('DOMContentLoaded', init);
+
+// ============ 复制功能（事件委托，零内联 onclick） ============
+document.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('copy-btn')) {
+        return;
+    }
+
+    var copyBtn = e.target;
+    var targetText = copyBtn.getAttribute('data-text') || '';
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(targetText).then(function () {
+            showCopyFeedback(copyBtn);
+        }).catch(function () {
+            fallbackCopy(targetText, copyBtn);
+        });
+    } else {
+        fallbackCopy(targetText, copyBtn);
+    }
+});
+
+function fallbackCopy(text, btn) {
+    var tempInput = document.createElement('textarea');
+    tempInput.value = text;
+    tempInput.style.position = 'fixed';
+    tempInput.style.left = '-9999px';
+    tempInput.style.top = '-9999px';
+    tempInput.style.opacity = '0';
+    document.body.appendChild(tempInput);
+    tempInput.select();
+
+    try {
+        document.execCommand('copy');
+        showCopyFeedback(btn);
+    } catch (err) {
+        console.error('复制操作失败：', err);
+    }
+
+    document.body.removeChild(tempInput);
+}
+
+function showCopyFeedback(btn) {
+    var originalText = btn.innerText;
+    btn.innerText = '已复制';
+    setTimeout(function () {
+        btn.innerText = originalText;
+    }, 2000);
+}
+
